@@ -121,7 +121,7 @@ func (p *Pool) MuteState(accountID string) (MuteState, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	state, ok := p.mute[accountID]
-	return state, ok && state.Muted
+	return state, ok && muteActiveAt(state, time.Now())
 }
 
 func (p *Pool) MutedAccountsDue(now time.Time) []string {
@@ -161,9 +161,10 @@ func (p *Pool) allMutedLocked() bool {
 	if len(p.queue) == 0 {
 		return false
 	}
+	now := time.Now()
 	for _, id := range p.queue {
 		state, ok := p.mute[id]
-		if !ok || !state.Muted {
+		if !ok || !muteActiveAt(state, now) {
 			return false
 		}
 	}
@@ -172,9 +173,10 @@ func (p *Pool) allMutedLocked() bool {
 
 func (p *Pool) earliestMutedUntilLocked() (time.Time, bool) {
 	var earliest time.Time
+	now := time.Now()
 	for _, id := range p.queue {
 		state, ok := p.mute[id]
-		if !ok || !state.Muted {
+		if !ok || !muteActiveAt(state, now) {
 			continue
 		}
 		until := state.MutedUntil
@@ -190,13 +192,14 @@ func (p *Pool) earliestMutedUntilLocked() (time.Time, bool) {
 
 func (p *Pool) isMutedLocked(accountID string) bool {
 	state, ok := p.mute[accountID]
-	return ok && state.Muted
+	return ok && muteActiveAt(state, time.Now())
 }
 
 func (p *Pool) mutedStatusLocked() []map[string]any {
 	out := make([]map[string]any, 0, len(p.mute))
+	now := time.Now()
 	for id, state := range p.mute {
-		if !state.Muted {
+		if !muteActiveAt(state, now) {
 			continue
 		}
 		out = append(out, map[string]any{
@@ -243,18 +246,37 @@ func (p *Pool) loadMuteStateLocked() {
 		config.Logger.Warn("[account_health] parse failed", "path", p.mutePath, "error", err)
 		return
 	}
+	now := time.Now()
 	for id, state := range loaded {
 		if !state.Muted {
 			continue
 		}
 		if state.MutedUntil.IsZero() {
-			state.MutedUntil = time.Now().Add(defaultMuteDuration)
+			state.MutedUntil = now.Add(defaultMuteDuration)
+		}
+		if !muteActiveAt(state, now) {
+			// The upstream unmute window already passed. Do not keep blocking
+			// the pool with a stale state when probes could not run.
+			continue
 		}
 		if state.NextProbeAt.IsZero() {
 			state.NextProbeAt = state.MutedUntil.Add(muteProbeGrace)
 		}
 		p.mute[id] = state
 	}
+}
+
+// muteActiveAt reports whether a persisted mute state should still block the
+// account. A non-zero MutedUntil in the past means the window has expired even
+// if the last probe could not confirm it.
+func muteActiveAt(state MuteState, now time.Time) bool {
+	if !state.Muted {
+		return false
+	}
+	if !state.MutedUntil.IsZero() && !now.Before(state.MutedUntil) {
+		return false
+	}
+	return true
 }
 
 func (p *Pool) pruneMuteStateLocked() {

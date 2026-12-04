@@ -98,6 +98,8 @@ def api(base, token, method, path, payload=None, timeout=30):
 
 
 def classify_failure(message):
+    if "MFA_VERIFICATION_CODE_REQUIRED" in message or "email verification code" in message:
+        return "mfa_required"
     if "RISK_DEVICE_DETECTED" in message or "biz_code 11" in message:
         return "risk_device"
     if "user is muted" in message or "biz_code 14" in message:
@@ -232,12 +234,14 @@ def main():
     manual = [r for r in results if r["login"] == "risk_device"]
     muted = [r for r in results if r["login"] == "muted"]
     invalid_tokens = [r for r in results if r["login"] == "token_invalid"]
+    mfa = [r for r in results if r["login"] == "mfa_required"]
     for r in results:
         mark = "✓" if r["login"] == "ok" else "✗"
         log(f" {mark} {r['email'][:36]:38} auth={'token' if r['token'] else 'password':8} "
             f"device={r['device_id'] or '-':16} {r['login'] or '-':14} {r['note']}")
     log(f"\n成功 {len(ok)} / {len(results)}"
         + (f" | Token 无效 {len(invalid_tokens)}（更换 token 后重试）" if invalid_tokens else "")
+        + (f" | 需邮箱验证码 {len(mfa)}（新设备 MFA，需在已受信任设备登录或换新 token）" if mfa else "")
         + (f" | 需手动网页登录 {len(manual)}（账号级风控，浏览器登录 chat.deepseek.com 一次）" if manual else "")
         + (f" | 被禁言 {len(muted)}（建议后台停用）" if muted else ""))
 

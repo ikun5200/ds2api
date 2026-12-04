@@ -114,8 +114,8 @@ func TestPoolMutedAccountsDueAndProbeResult(t *testing.T) {
 
 func TestPoolMarkProbeErrorKeepsMuteAndBacksOff(t *testing.T) {
 	pool := newPoolForTest(t, "2")
-	past := time.Now().Add(-10 * time.Minute)
-	pool.MarkMuted("acc1@example.com", past, "user is muted")
+	until := time.Now().Add(30 * time.Minute)
+	pool.MarkMuted("acc1@example.com", until, "user is muted")
 
 	pool.MarkProbeResult("acc1@example.com", true, time.Time{}, "", assertError("probe failed"))
 	state, ok := pool.MuteState("acc1@example.com")

@@ -83,6 +83,17 @@ func IsNoThinkingModel(model string) bool {
 
 func DefaultModelAliases() map[string]string {
 	return map[string]string{
+		// DeepSeek native API names. deepseek-chat is the non-thinking chat
+		// model; deepseek-reasoner keeps thinking enabled.
+		"deepseek-chat":            "deepseek-flash-nothinking",
+		"deepseek-reasoner":        "deepseek-flash",
+		"deepseek-chat-search":     "deepseek-flash-search-nothinking",
+		"deepseek-reasoner-search": "deepseek-flash-search",
+		"deepseek-v3":              "deepseek-flash-nothinking",
+		"deepseek-v3.1":            "deepseek-flash-nothinking",
+		"deepseek-v3.2":            "deepseek-flash-nothinking",
+		"deepseek-r1":              "deepseek-flash",
+
 		// OpenAI GPT / ChatGPT families
 		"chatgpt-4o":          "deepseek-v4-flash",
 		"gpt-4":               "deepseek-v4-flash",

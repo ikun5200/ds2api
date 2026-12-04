@@ -271,7 +271,7 @@ External database mode currently persists Chat history. Accounts, API keys, and 
 
 ### 3.2 DeepSeek Login Device Verification
 
-Password login uses the website's Web request format and requires a `device_id` issued by its device service. The old 32-character account hash does not satisfy device verification; `DS2API_DEEPSEEK_DEVICE_SEED` no longer generates login IDs. Existing valid DeepSeek tokens and direct-token requests continue to work. Initial password login and later password-based refreshes need a valid device ID.
+Password login uses the website's Web request format and requires a `device_id` issued by its device service. The old 32-character account hash does not satisfy device verification; `DS2API_DEEPSEEK_DEVICE_SEED` no longer generates login IDs. The program now encrypts the login JSON with AES-CBC, wraps the key with RSA-OAEP(SHA-256) in `x-request-encryption-key`, and sends an `x-device-id` derived from `device_id`; all of this is automatic. Existing valid DeepSeek tokens and direct-token requests continue to work. Initial password login and later password-based refreshes need a valid device ID, and a new device may trigger an email verification code.
 
 On a computer with **Node.js 22+** and **Chrome / Chromium / Edge**, run from this repository:
 
@@ -312,7 +312,7 @@ Alternatively, set `DS2API_DEEPSEEK_DEVICE_ID`; this global override takes prece
 
 Go performs subsequent password logins and token refreshes directly. If DeepSeek returns `RISK_DEVICE_DETECTED`, run the helper again, replace the device ID, and retest the account. Errors retain the upstream reason and include renewal guidance. Upstream determines device validity; successful browser login alone does not prove programmatic password login works.
 
-If an account provider supplies a DeepSeek token directly, use **Add account** in the admin UI and enter only the token, then click **Fetch account info**. The email/name are filled automatically; no password or `device_id` is required. Tokens are written to `config.json` so they survive restarts, so keep that volume writable and restrict file permissions. Configuration export still omits tokens. Upstream login now encrypts request bodies and triggers an email verification code for new devices, so token login is the more reliable path.
+If an account provider supplies a DeepSeek token directly, use **Add account** in the admin UI and enter only the token, then click **Fetch account info**. The email/name are filled automatically; no password or `device_id` is required. Tokens are written to `config.json` so they survive restarts, so keep that volume writable and restrict file permissions. Configuration export still omits tokens. Upstream login encrypts request bodies and triggers an email verification code for new devices; the program implements the encrypted login but cannot read the mailbox for you. Token login remains the more reliable path, and an expired token must be reissued by the provider or replaced by a password login from a trusted device.
 
 ### 3.3 Build Artifacts Not Committed
 

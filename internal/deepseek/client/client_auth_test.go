@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -99,12 +100,19 @@ func TestLoginUsesWebLoginRequest(t *testing.T) {
 	var seenPlatform string
 	var seenUserAgent string
 	var seenAccept string
+	var seenEncryptionKey string
+	var seenDeviceID string
 	var seenBody map[string]any
 	client := &Client{
+		loginEncryptor: func(body []byte) ([]byte, string, error) {
+			return body, "test-encryption-key", nil
+		},
 		regular: doerFunc(func(req *http.Request) (*http.Response, error) {
 			seenPlatform = req.Header.Get("x-client-platform")
 			seenUserAgent = req.Header.Get("User-Agent")
 			seenAccept = req.Header.Get("Accept")
+			seenEncryptionKey = req.Header.Get("x-request-encryption-key")
+			seenDeviceID = req.Header.Get("x-device-id")
 			if err := json.NewDecoder(req.Body).Decode(&seenBody); err != nil {
 				t.Fatalf("decode login request: %v", err)
 			}
@@ -139,8 +147,14 @@ func TestLoginUsesWebLoginRequest(t *testing.T) {
 	if seenAccept != "*/*" {
 		t.Fatalf("login Accept=%q want */*", seenAccept)
 	}
+	if seenEncryptionKey != "test-encryption-key" {
+		t.Fatalf("login x-request-encryption-key=%q", seenEncryptionKey)
+	}
+	if seenDeviceID == "" {
+		t.Fatal("login must carry a derived x-device-id")
+	}
 	for key, want := range map[string]string{
-		"email": "user@example.com", "password": " pass ", "mobile": "", "area_code": "", "os": "web", "device_id": "website-issued-device-id",
+		"email": "user@example.com", "password": " pass ", "mobile": "", "area_code": "", "os": "web", "device_id": "website-issued-device-id", "credential_id": "",
 	} {
 		if seenBody[key] != want {
 			t.Errorf("login body[%s]=%v want %q", key, seenBody[key], want)
@@ -167,7 +181,7 @@ func TestLoginMissingDeviceDoesNotSendCredentials(t *testing.T) {
 		return nil, nil
 	})}
 	_, err := client.Login(context.Background(), config.Account{Email: "user@example.com", Password: "secret"})
-	if err == nil || !strings.Contains(err.Error(), "device_id") || !strings.Contains(err.Error(), "deepseek-device.mjs") {
+	if err == nil || !strings.Contains(err.Error(), "device_id") || !strings.Contains(err.Error(), "token accounts") {
 		t.Fatalf("missing actionable device verification error: %v", err)
 	}
 }
@@ -181,5 +195,31 @@ func TestLoginDeviceRejectionIncludesRenewalGuidance(t *testing.T) {
 	_, err := client.Login(context.Background(), config.Account{Email: "user@example.com", Password: "secret", DeviceID: "stale-device"})
 	if err == nil || !strings.Contains(err.Error(), "RISK_DEVICE_DETECTED") || !strings.Contains(err.Error(), "renew") {
 		t.Fatalf("missing device renewal error: %v", err)
+	}
+}
+
+func TestLoginTreatsBizCode14MutedAsMuteNotMFA(t *testing.T) {
+	t.Setenv("DS2API_DEEPSEEK_DEVICE_ID", "device-id")
+	client := &Client{
+		loginEncryptor: func(body []byte) ([]byte, string, error) { return body, "key", nil },
+		regular: doerFunc(func(req *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     make(http.Header),
+				Body: io.NopCloser(strings.NewReader(`{
+					"code":0,
+					"data":{"biz_code":14,"biz_msg":"user is muted","biz_data":{"is_muted":1,"mute_until":4102444800}}
+				}`)),
+				Request: req,
+			}, nil
+		}),
+	}
+	_, err := client.Login(context.Background(), config.Account{Email: "user@example.com", Password: "secret"})
+	var mfaErr *LoginMFARequiredError
+	if errors.As(err, &mfaErr) {
+		t.Fatalf("muted login must not be reported as MFA: %v", err)
+	}
+	if !IsAccountMutedError(err) {
+		t.Fatalf("expected account-muted error, got %v", err)
 	}
 }
