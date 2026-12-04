@@ -34,7 +34,9 @@ func extractMuteInfo(parsed map[string]any) MuteInfo {
 		reason = strings.TrimSpace(asString(bizData["msg"]))
 	}
 	chat, _ := bizData["chat"].(map[string]any)
-	muted := intFrom(bizData["is_muted"]) == 1 || intFrom(data["biz_code"]) == 14 ||
+	bizCode := intFrom(data["biz_code"])
+	mfaChallenge := bizCode == 14 && (isMFARequiredResponse(bizCode, reason) || strings.TrimSpace(asString(bizData["mfa_session_id"])) != "")
+	muted := intFrom(bizData["is_muted"]) == 1 || (bizCode == 14 && !mfaChallenge) ||
 		(chat != nil && intFrom(chat["is_muted"]) == 1)
 	if !muted {
 		lower := strings.ToLower(reason)

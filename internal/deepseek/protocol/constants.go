@@ -9,11 +9,17 @@ import (
 )
 
 const (
-	DeepSeekHost                 = "chat.deepseek.com"
-	DeepSeekOrigin               = "https://chat.deepseek.com"
-	DeepSeekBaseReferer          = "https://chat.deepseek.com/"
-	DeepSeekLoginURL             = "https://chat.deepseek.com/api/v0/users/login"
-	DeepSeekCurrentUserURL       = "https://chat.deepseek.com/api/v0/users/current"
+	DeepSeekHost           = "chat.deepseek.com"
+	DeepSeekOrigin         = "https://chat.deepseek.com"
+	DeepSeekBaseReferer    = "https://chat.deepseek.com/"
+	DeepSeekLoginURL       = "https://chat.deepseek.com/api/v0/users/login"
+	DeepSeekCurrentUserURL = "https://chat.deepseek.com/api/v0/users/current"
+
+	// DeepSeekLoginPublicKeyBase64 is the SPKI public key embedded in the
+	// website bundle. Login and other credential-bearing auth endpoints require
+	// AES-CBC encrypted JSON bodies whose key/IV pair is wrapped with RSA-OAEP.
+	DeepSeekLoginPublicKeyBase64 = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0RLAhx1TOJhAQBHS1LHXlnkfOg86O+uhsmKWNNkmugVrRqO6cl13SnjBs2otRYZGJd50xpBG4We2i6/oCJCwxA/49YZfIwaeDmTx+WBIN7qrwhwP7vGCi6Osesmn/Ddgdye6mifYkRpRMonQjGY6VPaUMTw1jjOAIKph5YZn0bDVmGLvs5eH6CoQYHM5/Z1Nfhj36VL28eZi3elJHoz/L6Tzi2wY1rCYqYHfepq3Ysy8y5Y5BeFJXN60RYLlbs+MRC+2kyJqcfApUnn1O/W2om9dhxc6Rc5dqas1YB4X4CWCttrKk/suhpIx9zpQY9kqtotbe5zweYaKv0rCVeqx8wIDAQAB"
+	DeepSeekLoginClientVersion   = "2.10.0"
 	DeepSeekCreateSessionURL     = "https://chat.deepseek.com/api/v0/chat_session/create"
 	DeepSeekCreatePowURL         = "https://chat.deepseek.com/api/v0/chat/create_pow_challenge"
 	DeepSeekCompletionURL        = "https://chat.deepseek.com/api/v0/chat/completion"

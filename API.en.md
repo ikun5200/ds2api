@@ -205,6 +205,7 @@ Built-in aliases come from `internal/config/models.go`; `config.model_aliases` c
 
 - OpenAI / Codex: `gpt-4o`, `gpt-4.1`, `gpt-5`, `gpt-5.5`, `gpt-5-codex`, `gpt-5.3-codex`, `codex-mini-latest`
 - OpenAI reasoning: `o1`, `o3`, `o3-deep-research`, `o4-mini`
+- DeepSeek native names: `deepseek-chat` (non-thinking), `deepseek-reasoner` (thinking), `deepseek-chat-search`, `deepseek-reasoner-search`, plus `deepseek-v3`, `deepseek-v3.1`, `deepseek-v3.2`, `deepseek-r1`
 - Other exact built-in aliases: `llama-3.1-70b-instruct`, `qwen-max`
 
 Legacy `deepseek-v4-flash`, `deepseek-v4-pro`, `deepseek-v4-vision` and their `-nothinking` variants remain accepted. Legacy `deepseek-v4-flash-search` / `deepseek-v4-pro-search`, including aliases mapped to them, retain search-on defaults; explicit `search_enabled: false` turns search off. The `-nothinking` suffix always forces thinking off.

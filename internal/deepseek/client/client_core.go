@@ -26,6 +26,9 @@ type Client struct {
 	fallbackS  *http.Client
 	maxRetries int
 
+	// loginEncryptor is overridable in tests; production uses encryptLoginBody.
+	loginEncryptor func([]byte) ([]byte, string, error)
+
 	proxyClientsMu sync.RWMutex
 	proxyClients   map[string]requestClients
 }

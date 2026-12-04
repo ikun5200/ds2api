@@ -112,12 +112,34 @@ func TestResolveModelUnknownKnownFamilyName(t *testing.T) {
 	}
 }
 
-func TestResolveModelRejectsLegacyDeepSeekIDs(t *testing.T) {
+func TestResolveModelLegacyDeepSeekAliases(t *testing.T) {
+	cases := []struct {
+		model    string
+		want     string
+		thinking bool
+		search   bool
+	}{
+		{model: "deepseek-chat", want: "deepseek-flash-nothinking", thinking: false, search: false},
+		{model: "deepseek-reasoner", want: "deepseek-flash", thinking: true, search: false},
+		{model: "deepseek-chat-search", want: "deepseek-flash-search-nothinking", thinking: false, search: true},
+		{model: "deepseek-reasoner-search", want: "deepseek-flash-search", thinking: true, search: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.model, func(t *testing.T) {
+			got, ok := ResolveModel(nil, tc.model)
+			if !ok || got != tc.want {
+				t.Fatalf("ResolveModel(%q) = (%q, %v), want (%q, true)", tc.model, got, ok, tc.want)
+			}
+			thinking, search, ok := GetModelConfig(got)
+			if !ok || thinking != tc.thinking || search != tc.search {
+				t.Fatalf("model %q modes: thinking=%v search=%v ok=%v", got, thinking, search, ok)
+			}
+		})
+	}
+}
+
+func TestResolveModelRejectsUnsupportedDeepSeekIDs(t *testing.T) {
 	legacyModels := []string{
-		"deepseek-chat",
-		"deepseek-reasoner",
-		"deepseek-chat-search",
-		"deepseek-reasoner-search",
 		"deepseek-expert-chat",
 		"deepseek-expert-reasoner",
 		"deepseek-vision-chat",

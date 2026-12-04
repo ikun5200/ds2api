@@ -29,6 +29,22 @@ func TestExtractMuteInfoUploadResponse(t *testing.T) {
 	}
 }
 
+func TestExtractMuteInfoIgnoresMFAChallenge(t *testing.T) {
+	parsed := map[string]any{
+		"code": float64(0),
+		"data": map[string]any{
+			"biz_code": float64(14),
+			"biz_msg":  "MFA_VERIFICATION_CODE_REQUIRED",
+			"biz_data": map[string]any{
+				"mfa_session_id": "mfa-session",
+			},
+		},
+	}
+	if info := extractMuteInfo(parsed); info.Muted {
+		t.Fatalf("MFA challenge must not be treated as a mute: %#v", info)
+	}
+}
+
 func TestExtractMuteInfoCompletionResponse(t *testing.T) {
 	parsed := map[string]any{
 		"code": float64(0),

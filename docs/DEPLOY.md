@@ -339,7 +339,7 @@ DS2API_DATABASE_CONN_MAX_LIFETIME_SECONDS=300
 
 ### 3.3 DeepSeek 登录设备验证
 
-DeepSeek 密码登录使用官网 Web 请求格式，并要求官网设备服务签发的 `device_id`。旧版根据账号生成的 32 位哈希不能代替设备验证；`DS2API_DEEPSEEK_DEVICE_SEED` 不再用于生成登录标识。已有有效 DeepSeek token 和直通 token 请求仍可使用；首次密码登录及后续密码刷新需要有效设备标识。
+DeepSeek 密码登录使用官网 Web 请求格式，并要求官网设备服务签发的 `device_id`。旧版根据账号生成的 32 位哈希不能代替设备验证；`DS2API_DEEPSEEK_DEVICE_SEED` 不再用于生成登录标识。当前程序会按官网格式用 AES-CBC 加密登录 JSON，并用 RSA-OAEP(SHA-256) 包装密钥后放入 `x-request-encryption-key`，同时发送由 `device_id` 派生的 `x-device-id`；这些细节由程序自动处理，不需要手工计算。已有有效 DeepSeek token 和直通 token 请求仍可使用；首次密码登录及后续密码刷新需要有效设备标识，新设备还可能触发邮箱验证码。
 
 在安装了 **Node.js 22+** 和 **Chrome / Chromium / Edge** 的电脑中，从仓库目录运行：
 
@@ -380,7 +380,7 @@ scripts/deepseek-device-linux.sh --display :12 --output .tmp/deepseek-device-id
 
 后续登录和 token 刷新由 Go 直接请求 DeepSeek。若服务返回 `RISK_DEVICE_DETECTED`，重新运行助手并替换设备标识后再测试账号；程序会保留具体上游错误并提示更新设备验证。设备有效性由上游决定，不承诺永久有效，也不会把临时浏览器登录成功当成程序密码登录成功。
 
-如果账号供应商直接提供 DeepSeek Token，可以在管理台“添加账号”里只填 Token，点击“获取账号信息”会自动填充邮箱/名称，不需要密码或 `device_id`。Token 会写入 `config.json` 以支持重启后继续使用，请确保配置文件所在卷可写并限制文件权限；配置导出仍会省略 Token。上游登录接口现在要求加密请求体，并会对新设备触发邮箱验证码，Token 登录是更稳妥的接入方式。
+如果账号供应商直接提供 DeepSeek Token，可以在管理台“添加账号”里只填 Token，点击“获取账号信息”会自动填充邮箱/名称，不需要密码或 `device_id`。Token 会写入 `config.json` 以支持重启后继续使用，请确保配置文件所在卷可写并限制文件权限；配置导出仍会省略 Token。上游登录接口要求加密请求体，并会对新设备触发邮箱验证码；程序已实现加密登录，但无法代替用户读取邮箱验证码。因此 Token 登录仍是更稳妥的接入方式，Token 失效后需要供应商重新签发，或使用已受信任设备完成密码登录。
 
 ### 3.4 运行时行为配置（通过 Admin API 设置）
 

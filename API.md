@@ -207,6 +207,7 @@ OpenAI `/v1/*` 仍是规范路径。对于只配置 DS2API 根地址的客户端
 
 - OpenAI / Codex：`gpt-4o`、`gpt-4.1`、`gpt-5`、`gpt-5.5`、`gpt-5-codex`、`gpt-5.3-codex`、`codex-mini-latest`
 - OpenAI reasoning：`o1`、`o3`、`o3-deep-research`、`o4-mini`
+- DeepSeek 原生名称：`deepseek-chat`（非思考）、`deepseek-reasoner`（思考）、`deepseek-chat-search`、`deepseek-reasoner-search`，以及 `deepseek-v3`、`deepseek-v3.1`、`deepseek-v3.2`、`deepseek-r1`
 - 其他内置精确 alias：`llama-3.1-70b-instruct`、`qwen-max`
 
 旧 `deepseek-v4-flash`、`deepseek-v4-pro`、`deepseek-v4-vision` 及其 `-nothinking` 变体继续接受。旧 `deepseek-v4-flash-search` / `deepseek-v4-pro-search` 和映射到它们的 alias 保留默认联网语义，但显式 `search_enabled: false` 可以关闭。`-nothinking` 则始终强制关闭思考。

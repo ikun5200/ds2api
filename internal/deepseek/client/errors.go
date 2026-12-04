@@ -65,3 +65,20 @@ func IsRiskDeviceError(err error) bool {
 	var failure *RequestFailure
 	return errors.As(err, &failure) && failure.Kind == FailureRiskDevice
 }
+
+// LoginMFARequiredError means DeepSeek accepted the password but requires an
+// email verification code for this (new or untrusted) device. Token accounts
+// avoid this flow entirely.
+type LoginMFARequiredError struct {
+	SessionID string
+}
+
+func (e *LoginMFARequiredError) Error() string {
+	if e == nil {
+		return ""
+	}
+	if e.SessionID == "" {
+		return "DeepSeek login requires an email verification code for this device; use a valid token or complete device verification"
+	}
+	return fmt.Sprintf("DeepSeek login requires an email verification code for this device (mfa_session_id=%s); use a valid token or complete device verification", e.SessionID)
+}

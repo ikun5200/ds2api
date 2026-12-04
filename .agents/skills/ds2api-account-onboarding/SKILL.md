@@ -1,6 +1,6 @@
 ---
 name: ds2api-account-onboarding
-description: DS2API 批量账号导入流水线：支持邮箱+密码或邮箱+Token 两种账号，通过管理 API 添加、触发验证并处理 RISK_DEVICE_DETECTED / user is muted / rate limit / Token 失效等结果。只要用户给出一批账号（如 "email----password" 或 "email----password----token" 格式）并要求导入/添加/激活，或要求重新生成设备 ID、修复登录失败，就用本流程。
+description: DS2API 批量账号导入流水线：支持邮箱+密码或邮箱+Token 两种账号，通过管理 API 添加、触发验证并处理 RISK_DEVICE_DETECTED / MFA_VERIFICATION_CODE_REQUIRED / user is muted / rate limit / Token 失效等结果。只要用户给出一批账号（如 "email----password" 或 "email----password----token" 格式）并要求导入/添加/激活，或要求重新生成设备 ID、修复登录失败，就用本流程。
 ---
 
 # DS2API 批量账号导入流水线
@@ -35,10 +35,11 @@ python3 .agents/skills/ds2api-account-onboarding/scripts/import_accounts.py \
 3. **验证账号**：`POST /admin/accounts/test`，body `{"identifier":"<email>"}`。密码账号成功返回“Token 刷新成功”；Token 账号成功返回“Token 验证成功”，并附带 `token_source=token`、`user_id`、`email`、`muted`。
 4. **失败分类处理**：
    - `biz_code=11 RISK_DEVICE_DETECTED`：仅密码账号；换一个**全新**设备标识重试一次（脚本自动做）。仍失败 = 账号级风控标记，无法服务端解除——告知用户在浏览器手动登录一次 chat.deepseek.com 完成验证后重试。
+   - `biz_code=14 MFA_VERIFICATION_CODE_REQUIRED`：账号密码正确，但当前设备未受信任，需要邮箱验证码；服务端无法读取邮箱。让用户提供新 Token，或用该账号已受信任设备的 `device_id` 重试。**不要**把它当成禁言。
    - `biz_code=14 "user is muted"`：账号被禁言，导入成功但不可用；ds2api 会自动记录解禁时间并跳过该账号。
    - `biz_code=7 "rate limit reached"`：上游限流，等 30~60 秒重试即可，无持久影响。
    - `Token 校验失败` / `token validation failed`：Token 无效或已过期；让用户提供新 Token，或改用密码+设备标识登录。
-   - 串行操作，账号间无需人为间隔；不要并发轰登录接口。
+   - 串行操作，账号间无需人为间隔；不要并发轰登录接口。登录请求体加密和 `x-device-id` 头由 ds2api 自动处理，导入脚本不需要自己加密。
 
 ## URL 编写注意
 

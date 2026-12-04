@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -18,7 +19,7 @@ import (
 func (c *Client) Login(ctx context.Context, acc config.Account) (string, error) {
 	deviceID := loginDeviceID(acc)
 	if deviceID == "" {
-		return "", errors.New("DeepSeek login requires a website-issued device_id; run node scripts/deepseek-device.mjs and set the account device_id or DS2API_DEEPSEEK_DEVICE_ID")
+		return "", errors.New("DeepSeek login requires a website-issued device_id; set the account device_id or DS2API_DEEPSEEK_DEVICE_ID (token accounts do not need it)")
 	}
 	clients := c.requestClientsForAccount(acc)
 	platform := dsprotocol.LoginHeaders["x-client-platform"]
@@ -26,12 +27,13 @@ func (c *Client) Login(ctx context.Context, acc config.Account) (string, error) 
 		platform = "web"
 	}
 	payload := map[string]any{
-		"email":     "",
-		"mobile":    "",
-		"area_code": "",
-		"password":  acc.Password,
-		"device_id": deviceID,
-		"os":        platform,
+		"email":         "",
+		"mobile":        "",
+		"area_code":     "",
+		"password":      acc.Password,
+		"device_id":     deviceID,
+		"os":            platform,
+		"credential_id": "",
 	}
 	if email := strings.TrimSpace(acc.Email); email != "" {
 		payload["email"] = email
@@ -45,11 +47,34 @@ func (c *Client) Login(ctx context.Context, acc config.Account) (string, error) 
 	} else {
 		return "", errors.New("missing email/mobile")
 	}
-	resp, status, err := c.postJSONWithStatus(ctx, clients.regular, clients.fallback, dsprotocol.DeepSeekLoginURL, dsprotocol.LoginHeaders, payload)
+	payloadBytes, err := json.Marshal(payload)
+	if err != nil {
+		return "", err
+	}
+	encryptor := c.loginEncryptor
+	if encryptor == nil {
+		encryptor = encryptLoginBody
+	}
+	body, encryptionKey, err := encryptor(payloadBytes)
+	if err != nil {
+		return "", err
+	}
+	headers := cloneStringMap(dsprotocol.LoginHeaders)
+	headers["x-request-encryption-key"] = encryptionKey
+	headers["x-device-id"] = loginDeviceUUID(deviceID)
+	headers["x-device-model"] = ""
+	headers["x-client-version"] = dsprotocol.DeepSeekLoginClientVersion
+	resp, status, err := c.postRawWithStatus(ctx, clients.regular, clients.fallback, dsprotocol.DeepSeekLoginURL, headers, body)
 	if err != nil {
 		return "", err
 	}
 	code, bizCode, msg, bizMsg := extractResponseStatus(resp)
+	if status == http.StatusOK && code == 0 {
+		mfaSessionID := extractMFASessionID(resp)
+		if isMFARequiredResponse(bizCode, bizMsg) || mfaSessionID != "" {
+			return "", &LoginMFARequiredError{SessionID: mfaSessionID}
+		}
+	}
 	if status != http.StatusOK || code != 0 || bizCode != 0 {
 		if info, muted := c.detectMuteForAccount(acc.Identifier(), resp); muted {
 			return "", c.muteFailure("login", info)
@@ -75,6 +100,17 @@ func loginDeviceID(acc config.Account) string {
 		return override
 	}
 	return strings.TrimSpace(acc.DeviceID)
+}
+
+func isMFARequiredResponse(_ int, bizMsg string) bool {
+	return strings.Contains(strings.ToUpper(strings.TrimSpace(bizMsg)), "MFA_VERIFICATION_CODE_REQUIRED")
+}
+
+func extractMFASessionID(resp map[string]any) string {
+	data, _ := resp["data"].(map[string]any)
+	bizData, _ := data["biz_data"].(map[string]any)
+	sessionID, _ := bizData["mfa_session_id"].(string)
+	return strings.TrimSpace(sessionID)
 }
 
 func (c *Client) CreateSession(ctx context.Context, a *auth.RequestAuth, maxAttempts int) (string, error) {
